@@ -1,0 +1,8 @@
+build/
+managed_components/
+sdkconfig.old
+local_config.h
+qr_image.h
+__pycache__/
+.env
+.env.*
