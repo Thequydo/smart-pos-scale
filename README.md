@@ -86,4 +86,4 @@ Khi thiết bị khởi động, ESP32-C3 phát điểm truy cập Wi-Fi riêng 
 - **Mật khẩu:** `12345678` (có thể đổi trong `esp_idf_firmware/main/local_config.h`)
 - **Địa chỉ Web quản trị:** `http://192.168.4.1`
 
-Trên giao diện Web có thể theo dõi cân nặng theo thời gian thực, xem thống kê doanh thu/lịch sử đơn hàng (lưu NVS), đồng bộ thời gian từ thiết bị truy cập và tải báo cáo `export.csv`.
+Trên giao diện Web có thể xem thống kê doanh thu, lịch sử đơn hàng (lưu NVS Flash), đồng bộ thời gian từ thiết bị truy cập, xóa dữ liệu và tải báo cáo `export.csv`.
