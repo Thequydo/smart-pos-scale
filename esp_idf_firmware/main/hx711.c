@@ -14,7 +14,6 @@ esp_err_t hx711_init(hx711_t *dev, gpio_num_t dt, gpio_num_t sck, float scale_fa
     dev->offset = 0;
     dev->scale_factor = (scale_factor != 0.0f) ? scale_factor : 1.0f;
 
-    // Cấu hình chân DT là Input
     gpio_config_t io_conf_dt = {
         .intr_type = GPIO_INTR_DISABLE,
         .mode = GPIO_MODE_INPUT,
@@ -24,7 +23,6 @@ esp_err_t hx711_init(hx711_t *dev, gpio_num_t dt, gpio_num_t sck, float scale_fa
     };
     gpio_config(&io_conf_dt);
 
-    // Cấu hình chân SCK là Output, đưa về LOW và chờ HX711 ổn định (450ms)
     gpio_config_t io_conf_sck = {
         .intr_type = GPIO_INTR_DISABLE,
         .mode = GPIO_MODE_OUTPUT,
@@ -48,7 +46,7 @@ static portMUX_TYPE s_hx711_mux = portMUX_INITIALIZER_UNLOCKED;
 
 int32_t hx711_read_raw(hx711_t *dev) {
     for (int attempt = 0; attempt < 3; attempt++) {
-        // Chờ DT xuống LOW (tối đa ~550ms)
+
         int timeout_ticks = 55;
         while (!hx711_is_ready(dev) && timeout_ticks > 0) {
             vTaskDelay(1);
@@ -70,20 +68,17 @@ int32_t hx711_read_raw(hx711_t *dev) {
             esp_rom_delay_us(10);
         }
 
-        // Xung thứ 25 để đặt Gain = 128 cho chu kỳ mới
         gpio_set_level(dev->sck_pin, 1);
         esp_rom_delay_us(10);
         gpio_set_level(dev->sck_pin, 0);
         esp_rom_delay_us(10);
         portEXIT_CRITICAL(&s_hx711_mux);
 
-        // Chỉ loại bỏ giá trị bão hòa (0, 0x7FFFFF, 0x800000)
         if (value == 0 || value == 0x7FFFFF || value == 0x800000) {
             vTaskDelay(pdMS_TO_TICKS(20));
             continue;
         }
 
-        // Mở rộng dấu 24-bit bù hai
         if (value & 0x800000) {
             value |= 0xFF000000;
         }
@@ -92,7 +87,6 @@ int32_t hx711_read_raw(hx711_t *dev) {
     return dev->offset;
 }
 
-// Hàm sắp xếp mảng nhỏ để lấy trung vị (Median filter)
 static void sort_array(int32_t *arr, int n) {
     for (int i = 1; i < n; i++) {
         int32_t key = arr[i];
@@ -109,7 +103,6 @@ void hx711_tare(hx711_t *dev, int samples) {
     if (samples < 3) samples = 5;
     if (samples > 15) samples = 15;
 
-    // Đọc bỏ 2 mẫu đầu cho ổn định
     hx711_read_raw(dev);
     hx711_read_raw(dev);
 
@@ -118,7 +111,6 @@ void hx711_tare(hx711_t *dev, int samples) {
         buffer[i] = hx711_read_raw(dev);
     }
 
-    // Dùng trung vị để loại bỏ xung nhiễu khi Tare
     sort_array(buffer, samples);
     dev->offset = buffer[samples / 2];
     ESP_LOGI(TAG, "Da Tare he thong! Offset: %ld", (long)dev->offset);
@@ -133,7 +125,6 @@ float hx711_get_units_kg(hx711_t *dev, int samples) {
         buffer[i] = hx711_read_raw(dev);
     }
 
-    // Sắp xếp và lấy trung bình 3 mẫu giữa (Trimmed Mean - bỏ nhiễu đột biến)
     sort_array(buffer, samples);
     int mid = samples / 2;
     int64_t sum = (int64_t)buffer[mid - 1] + buffer[mid] + buffer[mid + 1];
@@ -141,14 +132,13 @@ float hx711_get_units_kg(hx711_t *dev, int samples) {
 
     int32_t net = clean_raw - dev->offset;
     float grams = (float)net / dev->scale_factor;
-    if (grams < 0.0f) grams = -grams; // Chấp nhận cả 2 chiều lực khi test
+    if (grams < 0.0f) grams = -grams;
 
     ESP_LOGI(TAG, "raw=%ld, offset=%ld, grams=%.1f",
              (long)clean_raw, (long)dev->offset, grams);
 
-    if (grams < 4.0f) grams = 0.0f; // Vùng chết chống trôi < 4g
+    if (grams < 4.0f) grams = 0.0f;
 
-    // Làm tròn bước 5g (0.005 kg) cho số hiển thị đứng yên như cân siêu thị
     int rounded_5g = ((int)((grams + 2.5f) / 5.0f)) * 5;
     return (float)rounded_5g / 1000.0f;
 }

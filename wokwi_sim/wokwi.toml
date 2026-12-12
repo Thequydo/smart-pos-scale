@@ -1,4 +1,0 @@
-[wokwi]
-version = 1
-firmware = '../esp_idf_firmware/build/smart_pos_scale.bin'
-elf = '../esp_idf_firmware/build/smart_pos_scale.elf'

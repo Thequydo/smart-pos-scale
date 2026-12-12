@@ -1,9 +1,7 @@
-# main/CMakeLists.txt
 idf_component_register(SRCS "main.c"
                             "vietqr.c"
                             "qrcode.c"
                             "hx711.c"
-                            "ssd1306.c"
                             "lcd_i2c.c"
                             "st7789.c"
                             "web_server.c"

@@ -11,9 +11,6 @@
 extern "C" {
 #endif
 
-/**
- * @brief Tự động dò địa chỉ PCF8574 (0x27 hoặc 0x3F) và khởi tạo LCD 1602/2004
- */
 esp_err_t lcd_i2c_init(i2c_port_t port, gpio_num_t sda, gpio_num_t scl);
 
 void lcd_i2c_clear(void);
@@ -25,4 +22,4 @@ void lcd_i2c_line(uint8_t row, const char *text);
 }
 #endif
 
-#endif // LCD_I2C_H
+#endif

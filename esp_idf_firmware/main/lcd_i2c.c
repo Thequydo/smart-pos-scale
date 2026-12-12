@@ -72,7 +72,6 @@ esp_err_t lcd_i2c_init(i2c_port_t port, gpio_num_t sda, gpio_num_t scl) {
 
     vTaskDelay(pdMS_TO_TICKS(50));
 
-    // Tu dong do dia chi 0x27 hoac 0x3F
     const uint8_t addrs[] = { 0x27, 0x3F };
     bool found = false;
     for (int i = 0; i < 2; i++) {
@@ -96,9 +95,9 @@ esp_err_t lcd_i2c_init(i2c_port_t port, gpio_num_t sda, gpio_num_t scl) {
     esp_rom_delay_us(150);
     write4(0x20, false);
 
-    send_cmd(0x28); // 4-bit, 2+ dong, font 5x8
-    send_cmd(0x0C); // Bat hien thi, tat con tro
-    send_cmd(0x06); // Tu tang con tro
+    send_cmd(0x28);
+    send_cmd(0x0C);
+    send_cmd(0x06);
     lcd_i2c_clear();
 
     ESP_LOGI(TAG, "LCD I2C khoi tao thanh cong tai dia chi 0x%02X!", s_addr);

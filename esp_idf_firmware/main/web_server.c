@@ -6,7 +6,6 @@
 #include <time.h>
 #include <stdlib.h>
 #include <sys/time.h>
-#include "esp_netif_sntp.h"
 #include "nvs.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
@@ -727,7 +726,7 @@ static void json_product_name(char *out, const char *in, size_t length) {
     for (size_t i = 0; i < length && in[i]; ++i) {
         unsigned char c = in[i];
         if (c < 32) {
-            static const char hex[] = "0[local configuration]9abcdef";
+            static const char hex[] = "0123456789abcdef";
             *out++ = '\\';
             *out++ = 'u';
             *out++ = '0';
@@ -875,23 +874,6 @@ static void on_time_sync(struct timeval *tv) {
     }
 }
 
-static char s_sta_ip[24] = "";
-
-static void wifi_event_handler(void *arg, esp_event_base_t event_base,
-                               int32_t event_id, void *event_data) {
-    if (event_base == WIFI_EVENT && event_id == WIFI_EVENT_STA_START) {
-        esp_wifi_connect();
-    } else if (event_base == WIFI_EVENT && event_id == WIFI_EVENT_STA_DISCONNECTED) {
-        s_sta_ip[0] = '\0';
-        esp_wifi_connect();
-    } else if (event_base == IP_EVENT && event_id == IP_EVENT_STA_GOT_IP) {
-        ip_event_got_ip_t *event = (ip_event_got_ip_t *)event_data;
-        snprintf(s_sta_ip, sizeof(s_sta_ip), IPSTR, IP2STR(&event->ip_info.ip));
-        ESP_LOGI(TAG, ">>> DA KET NOI WIFI '%s'! Mo Web tai: http://%s <<<", POS_STA_SSID, s_sta_ip);
-        esp_netif_sntp_start();
-    }
-}
-
 esp_err_t web_server_init(void) {
     s_mutex = xSemaphoreCreateMutex();
 
@@ -906,10 +888,6 @@ esp_err_t web_server_init(void) {
     ESP_ERROR_CHECK(esp_netif_init());
     ESP_ERROR_CHECK(esp_event_loop_create_default());
     esp_netif_create_default_wifi_ap();
-    esp_netif_create_default_wifi_sta();
-
-    ESP_ERROR_CHECK(esp_event_handler_instance_register(WIFI_EVENT, ESP_EVENT_ANY_ID, &wifi_event_handler, NULL, NULL));
-    ESP_ERROR_CHECK(esp_event_handler_instance_register(IP_EVENT, IP_EVENT_STA_GOT_IP, &wifi_event_handler, NULL, NULL));
 
     wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
     ESP_ERROR_CHECK(esp_wifi_init(&cfg));
@@ -924,22 +902,9 @@ esp_err_t web_server_init(void) {
             .authmode = WIFI_AUTH_WPA2_PSK,
         },
     };
-    wifi_config_t sta_config = {
-        .sta = {
-            .ssid = POS_STA_SSID,
-            .password = POS_STA_PASS,
-            .threshold.authmode = WIFI_AUTH_WPA2_PSK,
-        },
-    };
-    ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_APSTA));
+    ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_AP));
     ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_AP, &ap_config));
-    ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &sta_config));
     ESP_ERROR_CHECK(esp_wifi_start());
-    esp_sntp_config_t time_config = ESP_NETIF_SNTP_DEFAULT_CONFIG("time.google.com");
-    time_config.start = false;
-    time_config.sync_cb = on_time_sync;
-    esp_err_t time_result = esp_netif_sntp_init(&time_config);
-    if (time_result != ESP_OK) ESP_LOGW(TAG, "SNTP: %s", esp_err_to_name(time_result));
 
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
     httpd_handle_t server = NULL;
@@ -954,7 +919,7 @@ esp_err_t web_server_init(void) {
         httpd_register_uri_handler(server, &uri_csv);
         httpd_register_uri_handler(server, &uri_clear);
         httpd_register_uri_handler(server, &uri_sync);
-        ESP_LOGI(TAG, "Web Server da bat (Mang tro: '%s' | Du phong AP: http://192.168.4.1)", POS_STA_SSID);
+        ESP_LOGI(TAG, "Web Server AP da bat: Wi-Fi '%s' -> http://192.168.4.1", POS_WIFI_SSID);
         return ESP_OK;
     }
 

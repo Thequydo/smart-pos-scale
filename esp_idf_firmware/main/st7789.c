@@ -1,8 +1,5 @@
 #include "st7789.h"
-#if __has_include("qr_image.h")
 #include "qr_image.h"
-#define POS_HAS_PRIVATE_QR_IMAGE 1
-#endif
 #include "vn_font.h"
 #include "product_images.h"
 #include <string.h>
@@ -19,12 +16,107 @@ static gpio_num_t s_cs_pin = GPIO_NUM_NC;
 static gpio_num_t s_dc_pin = GPIO_NUM_NC;
 static gpio_num_t s_rst_pin = GPIO_NUM_NC;
 
-#define TFT_USE_SOFT_SPI 0  // Hardware SPI Mode 0 @ 4 MHz
+#define TFT_USE_SOFT_SPI 0
 
 static int s_soft_spi_mode = 0;
 
-// Font 5x8 ASCII cơ bản (32-126)
-extern const uint8_t FONT5x8[][5];
+static const uint8_t FONT5x8[][5] = {
+    {0x00, 0x00, 0x00, 0x00, 0x00},
+    {0x00, 0x00, 0x5F, 0x00, 0x00},
+    {0x00, 0x07, 0x00, 0x07, 0x00},
+    {0x14, 0x7F, 0x14, 0x7F, 0x14},
+    {0x24, 0x2A, 0x7F, 0x2A, 0x12},
+    {0x23, 0x13, 0x08, 0x64, 0x62},
+    {0x36, 0x49, 0x55, 0x22, 0x50},
+    {0x00, 0x05, 0x03, 0x00, 0x00},
+    {0x00, 0x1C, 0x22, 0x41, 0x00},
+    {0x00, 0x41, 0x22, 0x1C, 0x00},
+    {0x08, 0x2A, 0x1C, 0x2A, 0x08},
+    {0x08, 0x08, 0x3E, 0x08, 0x08},
+    {0x00, 0x50, 0x30, 0x00, 0x00},
+    {0x08, 0x08, 0x08, 0x08, 0x08},
+    {0x00, 0x60, 0x60, 0x00, 0x00},
+    {0x20, 0x10, 0x08, 0x04, 0x02},
+    {0x3E, 0x51, 0x49, 0x45, 0x3E},
+    {0x00, 0x42, 0x7F, 0x40, 0x00},
+    {0x42, 0x61, 0x51, 0x49, 0x46},
+    {0x21, 0x41, 0x45, 0x4B, 0x31},
+    {0x18, 0x14, 0x12, 0x7F, 0x10},
+    {0x27, 0x45, 0x45, 0x45, 0x39},
+    {0x3C, 0x4A, 0x49, 0x49, 0x30},
+    {0x01, 0x71, 0x09, 0x05, 0x03},
+    {0x36, 0x49, 0x49, 0x49, 0x36},
+    {0x06, 0x49, 0x49, 0x29, 0x1E},
+    {0x00, 0x36, 0x36, 0x00, 0x00},
+    {0x00, 0x56, 0x36, 0x00, 0x00},
+    {0x00, 0x08, 0x14, 0x22, 0x41},
+    {0x14, 0x14, 0x14, 0x14, 0x14},
+    {0x41, 0x22, 0x14, 0x08, 0x00},
+    {0x02, 0x01, 0x51, 0x09, 0x06},
+    {0x32, 0x49, 0x79, 0x41, 0x3E},
+    {0x7E, 0x11, 0x11, 0x11, 0x7E},
+    {0x7F, 0x49, 0x49, 0x49, 0x36},
+    {0x3E, 0x41, 0x41, 0x41, 0x22},
+    {0x7F, 0x41, 0x41, 0x22, 0x1C},
+    {0x7F, 0x49, 0x49, 0x49, 0x41},
+    {0x7F, 0x09, 0x09, 0x01, 0x01},
+    {0x3E, 0x41, 0x41, 0x51, 0x32},
+    {0x7F, 0x08, 0x08, 0x08, 0x7F},
+    {0x00, 0x41, 0x7F, 0x41, 0x00},
+    {0x20, 0x40, 0x41, 0x3F, 0x01},
+    {0x7F, 0x08, 0x14, 0x22, 0x41},
+    {0x7F, 0x40, 0x40, 0x40, 0x40},
+    {0x7F, 0x02, 0x04, 0x02, 0x7F},
+    {0x7F, 0x04, 0x08, 0x10, 0x7F},
+    {0x3E, 0x41, 0x41, 0x41, 0x3E},
+    {0x7F, 0x09, 0x09, 0x09, 0x06},
+    {0x3E, 0x41, 0x51, 0x21, 0x5E},
+    {0x7F, 0x09, 0x19, 0x29, 0x46},
+    {0x46, 0x49, 0x49, 0x49, 0x31},
+    {0x01, 0x01, 0x7F, 0x01, 0x01},
+    {0x3F, 0x40, 0x40, 0x40, 0x3F},
+    {0x1F, 0x20, 0x40, 0x20, 0x1F},
+    {0x7F, 0x20, 0x18, 0x20, 0x7F},
+    {0x63, 0x14, 0x08, 0x14, 0x63},
+    {0x03, 0x04, 0x78, 0x04, 0x03},
+    {0x61, 0x51, 0x49, 0x45, 0x43},
+    {0x00, 0x7F, 0x41, 0x41, 0x00},
+    {0x02, 0x04, 0x08, 0x10, 0x20},
+    {0x00, 0x41, 0x41, 0x7F, 0x00},
+    {0x04, 0x02, 0x01, 0x02, 0x04},
+    {0x40, 0x40, 0x40, 0x40, 0x40},
+    {0x00, 0x01, 0x02, 0x04, 0x00},
+    {0x20, 0x54, 0x54, 0x54, 0x78},
+    {0x7F, 0x48, 0x44, 0x44, 0x38},
+    {0x38, 0x44, 0x44, 0x44, 0x20},
+    {0x38, 0x44, 0x44, 0x48, 0x7F},
+    {0x38, 0x54, 0x54, 0x54, 0x18},
+    {0x08, 0x7E, 0x09, 0x01, 0x02},
+    {0x08, 0x14, 0x54, 0x54, 0x3C},
+    {0x7F, 0x08, 0x04, 0x04, 0x78},
+    {0x00, 0x44, 0x7D, 0x40, 0x00},
+    {0x20, 0x40, 0x44, 0x3D, 0x00},
+    {0x7F, 0x10, 0x28, 0x44, 0x00},
+    {0x00, 0x41, 0x7F, 0x40, 0x00},
+    {0x7C, 0x04, 0x18, 0x04, 0x78},
+    {0x7C, 0x08, 0x04, 0x04, 0x78},
+    {0x38, 0x44, 0x44, 0x44, 0x38},
+    {0x7C, 0x14, 0x14, 0x14, 0x08},
+    {0x08, 0x14, 0x14, 0x18, 0x7C},
+    {0x7C, 0x08, 0x04, 0x04, 0x08},
+    {0x48, 0x54, 0x54, 0x54, 0x20},
+    {0x04, 0x3F, 0x44, 0x40, 0x20},
+    {0x3C, 0x40, 0x40, 0x20, 0x7C},
+    {0x1C, 0x20, 0x40, 0x20, 0x1C},
+    {0x3C, 0x40, 0x30, 0x40, 0x3C},
+    {0x44, 0x28, 0x10, 0x28, 0x44},
+    {0x0C, 0x50, 0x50, 0x50, 0x3C},
+    {0x44, 0x64, 0x54, 0x4C, 0x44},
+    {0x00, 0x08, 0x36, 0x41, 0x00},
+    {0x00, 0x00, 0x7F, 0x00, 0x00},
+    {0x00, 0x41, 0x36, 0x08, 0x00},
+    {0x08, 0x08, 0x2A, 0x1C, 0x08}
+};
 
 static inline void soft_spi_write_byte(uint8_t b) {
     if (s_soft_spi_mode == 3) {
@@ -43,7 +135,7 @@ static inline void soft_spi_write_byte(uint8_t b) {
 }
 
 static void send_cmd(uint8_t cmd) {
-    gpio_set_level(s_dc_pin, 0); // Lệnh
+    gpio_set_level(s_dc_pin, 0);
 #if TFT_USE_SOFT_SPI
     gpio_set_level(s_cs_pin, 0);
     soft_spi_write_byte(cmd);
@@ -60,7 +152,7 @@ static void send_cmd(uint8_t cmd) {
 
 static void send_data(const uint8_t *data, size_t len) {
     if (len == 0) return;
-    gpio_set_level(s_dc_pin, 1); // Dữ liệu
+    gpio_set_level(s_dc_pin, 1);
 #if TFT_USE_SOFT_SPI
     gpio_set_level(s_cs_pin, 0);
     for (size_t i = 0; i < len; i++) {
@@ -85,18 +177,18 @@ static void send_data_byte(uint8_t b) {
 }
 
 static void set_window(int x0, int y0, int x1, int y1) {
-    send_cmd(0x2A); // CASET
+    send_cmd(0x2A);
     uint8_t data_x[] = { (uint8_t)(x0 >> 8), (uint8_t)x0, (uint8_t)(x1 >> 8), (uint8_t)x1 };
     send_data(data_x, 4);
 
-    send_cmd(0x2B); // RASET
+    send_cmd(0x2B);
     uint8_t data_y[] = { (uint8_t)(y0 >> 8), (uint8_t)y0, (uint8_t)(y1 >> 8), (uint8_t)y1 };
     send_data(data_y, 4);
 
-    send_cmd(0x2C); // RAMWR
+    send_cmd(0x2C);
 }
 
-esp_err_t st7789_init(spi_host_device_t host, gpio_num_t sck, gpio_num_t mosi, 
+esp_err_t st7789_init(spi_host_device_t host, gpio_num_t sck, gpio_num_t mosi,
                       gpio_num_t cs, gpio_num_t dc, gpio_num_t rst) {
     s_sck_pin = sck;
     s_mosi_pin = mosi;
@@ -104,7 +196,6 @@ esp_err_t st7789_init(spi_host_device_t host, gpio_num_t sck, gpio_num_t mosi,
     s_dc_pin = dc;
     s_rst_pin = rst;
 
-    // Tach cac chan khoi USB_SERIAL_JTAG / IOMUX mac dinh (dac biet la IO18)
     gpio_reset_pin(dc);
     if (rst != GPIO_NUM_NC) gpio_reset_pin(rst);
 #if TFT_USE_SOFT_SPI
@@ -113,7 +204,6 @@ esp_err_t st7789_init(spi_host_device_t host, gpio_num_t sck, gpio_num_t mosi,
     gpio_reset_pin(cs);
 #endif
 
-    // Cấu hình chân điều khiển DC (và RST, SCK, MOSI, CS nếu dùng Software SPI)
     uint64_t pin_mask = (1ULL << dc);
     if (rst != GPIO_NUM_NC) {
         pin_mask |= (1ULL << rst);
@@ -136,7 +226,7 @@ esp_err_t st7789_init(spi_host_device_t host, gpio_num_t sck, gpio_num_t mosi,
     gpio_set_level(s_cs_pin, 1);
     gpio_set_level(s_dc_pin, 1);
 #else
-    // Cấu hình SPI Bus
+
     spi_bus_config_t buscfg = {
         .miso_io_num = -1,
         .mosi_io_num = mosi,
@@ -149,8 +239,8 @@ esp_err_t st7789_init(spi_host_device_t host, gpio_num_t sck, gpio_num_t mosi,
     if (ret != ESP_OK && ret != ESP_ERR_INVALID_STATE) return ret;
 
     spi_device_interface_config_t devcfg = {
-        .clock_speed_hz = 4 * 1000 * 1000,  // 4 MHz on dinh
-        .mode = 0,                          // SPI Mode 0 chuan ST7789 co chan CS
+        .clock_speed_hz = 4 * 1000 * 1000,
+        .mode = 0,
         .spics_io_num = cs,
         .queue_size = 7
     };
@@ -158,7 +248,6 @@ esp_err_t st7789_init(spi_host_device_t host, gpio_num_t sck, gpio_num_t mosi,
     if (ret != ESP_OK) return ret;
 #endif
 
-    // Hardware Reset (neu dung GPIO rieng)
     if (rst != GPIO_NUM_NC) {
         gpio_set_level(rst, 1);
         vTaskDelay(pdMS_TO_TICKS(10));
@@ -168,79 +257,66 @@ esp_err_t st7789_init(spi_host_device_t host, gpio_num_t sck, gpio_num_t mosi,
         vTaskDelay(pdMS_TO_TICKS(150));
     }
 
-    // Chuỗi lệnh khởi tạo chuẩn ST7789V 240x240
-    send_cmd(0x01); // Software Reset
+    send_cmd(0x01);
     vTaskDelay(pdMS_TO_TICKS(150));
 
-    send_cmd(0x11); // Sleep Out
+    send_cmd(0x11);
     vTaskDelay(pdMS_TO_TICKS(120));
 
-    send_cmd(0x36); // Memory Data Access Control
-    send_data_byte(0x00); // Che do chuan 240x240 khong bi lech offset RAM
+    send_cmd(0x36);
+    send_data_byte(0x00);
 
-    send_cmd(0x3A); // Interface Pixel Format
-    send_data_byte(0x55); // 16-bit / pixel RGB565
+    send_cmd(0x3A);
+    send_data_byte(0x55);
 
-    // Porch Setting
     send_cmd(0xB2);
     const uint8_t b2_data[] = {0x0C, 0x0C, 0x00, 0x33, 0x33};
     send_data(b2_data, sizeof(b2_data));
 
-    // Gate Control
     send_cmd(0xB7);
     send_data_byte(0x35);
 
-    // VCOM Setting
     send_cmd(0xBB);
     send_data_byte(0x19);
 
-    // LCM Control
     send_cmd(0xC0);
     send_data_byte(0x2C);
 
-    // VDV and VRH Command Enable
     send_cmd(0xC2);
     send_data_byte(0x01);
 
-    // VRH Set
     send_cmd(0xC3);
     send_data_byte(0x12);
 
-    // VDV Set
     send_cmd(0xC4);
     send_data_byte(0x20);
 
-    // Frame Rate Control in Normal Mode (60Hz)
     send_cmd(0xC6);
     send_data_byte(0x0F);
 
-    // Power Control 1
     send_cmd(0xD0);
     const uint8_t d0_data[] = {0xA4, 0xA1};
     send_data(d0_data, sizeof(d0_data));
 
-    // Positive Voltage Gamma Control
     send_cmd(0xE0);
     const uint8_t e0_data[] = {0xD0, 0x04, 0x0D, 0x11, 0x13, 0x2B, 0x3F, 0x54, 0x4C, 0x18, 0x0D, 0x0B, 0x1F, 0x23};
     send_data(e0_data, sizeof(e0_data));
 
-    // Negative Voltage Gamma Control
     send_cmd(0xE1);
     const uint8_t e1_data[] = {0xD0, 0x04, 0x0C, 0x11, 0x13, 0x2C, 0x3F, 0x44, 0x51, 0x2F, 0x1F, 0x1F, 0x20, 0x23};
     send_data(e1_data, sizeof(e1_data));
 
-    send_cmd(0x21); // Display Inversion ON (cần thiết cho module ST7789)
+    send_cmd(0x21);
 
-    send_cmd(0x13); // Normal Display Mode On
+    send_cmd(0x13);
     vTaskDelay(pdMS_TO_TICKS(10));
 
-    send_cmd(0x29); // Display ON
+    send_cmd(0x29);
     vTaskDelay(pdMS_TO_TICKS(50));
 
-    // Test nhanh mau do 300ms de xac nhan man hinh da nhan lenh
     st7789_fill_screen(COLOR_RED);
     vTaskDelay(pdMS_TO_TICKS(300));
-    // Thu them Mode 3 neu dang dung Soft SPI (doi SCK idle HIGH)
+
 #if TFT_USE_SOFT_SPI
     s_soft_spi_mode = 3;
     gpio_set_level(s_sck_pin, 1);
@@ -265,10 +341,8 @@ void st7789_fill_rect(int x, int y, int w, int h, uint16_t color) {
 
     set_window(x, y, x + w - 1, y + h - 1);
 
-    // Chuyển màu sang Big-Endian
     uint8_t color_bytes[2] = { (uint8_t)(color >> 8), (uint8_t)(color & 0xFF) };
-    
-    // Gửi dữ liệu theo dòng từ bộ nhớ DMA-aligned
+
     static DMA_ATTR uint8_t line_buf[240 * 2];
     for (int i = 0; i < w; i++) {
         line_buf[i * 2] = color_bytes[0];
@@ -316,7 +390,7 @@ void st7789_draw_string(int x, int y, const char *str, uint16_t fg, uint16_t bg,
                 }
             }
         }
-        // Khoảng cách giữa các ký tự
+
         st7789_fill_rect(cur_x + 5 * scale, y, scale, 8 * scale, bg);
         cur_x += 6 * scale;
         if (cur_x >= ST7789_WIDTH - 6 * scale) break;
@@ -459,7 +533,6 @@ void st7789_show_product(int index, int total, const char *product_name, uint32_
 
     st7789_fill_screen(BG_LIGHT);
 
-    // Header bar
     st7789_fill_rect(0, 0, ST7789_WIDTH, 34, COLOR_DARKBLUE);
     char hdr[40];
     snprintf(hdr, sizeof(hdr), "CHỌN MÓN (%02d/%02d)", (index + 1) % 100, total % 100);
@@ -467,7 +540,6 @@ void st7789_show_product(int index, int total, const char *product_name, uint32_
     if (hdr_x < 4) hdr_x = 4;
     draw_utf8(hdr_x, 7, hdr, COLOR_WHITE, COLOR_DARKBLUE);
 
-    // 1 khung o giua chua anh minh hoa san pham (128x110)
     st7789_fill_rect(54, 38, 132, 114, BORDER);
     if (index >= 0 && index < 10 && PRODUCT_IMAGES[index] != NULL) {
         draw_rgb565_box(56, 40, PROD_IMG_W, PROD_IMG_H, PRODUCT_IMAGES[index]);
@@ -476,20 +548,20 @@ void st7789_show_product(int index, int total, const char *product_name, uint32_
 
         int cx = 120, cy = 98;
         switch (index % 10) {
-        case 0: // Tao Envy
+        case 0:
             draw_filled_circle(cx - 10, cy + 4, 22, COLOR_RED);
             draw_filled_circle(cx + 10, cy + 4, 22, COLOR_RED);
             st7789_fill_rect(cx - 2, cy - 28, 4, 14, BROWN);
             st7789_fill_rect(cx + 2, cy - 26, 14, 7, LEAF_GREEN);
             st7789_fill_rect(cx - 18, cy - 6, 6, 8, COLOR_WHITE);
             break;
-        case 1: // Cam Sanh
+        case 1:
             draw_filled_circle(cx, cy + 2, 28, ORANGE);
             st7789_fill_rect(cx - 2, cy - 32, 4, 10, BROWN);
             st7789_fill_rect(cx + 2, cy - 32, 14, 7, LEAF_GREEN);
             st7789_fill_rect(cx - 14, cy - 12, 6, 6, COLOR_YELLOW);
             break;
-        case 2: // Nho Den My
+        case 2:
             st7789_fill_rect(cx - 2, cy - 34, 4, 12, BROWN);
             st7789_fill_rect(cx + 2, cy - 32, 12, 6, LEAF_GREEN);
             draw_filled_circle(cx - 18, cy - 12, 9, PURPLE);
@@ -499,43 +571,43 @@ void st7789_show_product(int index, int total, const char *product_name, uint32_
             draw_filled_circle(cx + 9,  cy + 4,  9, PURPLE);
             draw_filled_circle(cx,      cy + 20, 9, PURPLE);
             break;
-        case 3: // Xoai Cat
+        case 3:
             draw_filled_circle(cx - 6, cy + 6, 22, COLOR_YELLOW);
             draw_filled_circle(cx + 10, cy - 4, 20, COLOR_YELLOW);
             st7789_fill_rect(cx + 12, cy - 28, 12, 6, LEAF_GREEN);
             break;
-        case 4: // Thit Ba Chi
+        case 4:
             st7789_fill_rect(cx - 34, cy - 20, 68, 42, COLOR_RED);
             st7789_fill_rect(cx - 34, cy - 6,  68, 7,  COLOR_WHITE);
             st7789_fill_rect(cx - 34, cy + 8,  68, 6,  COLOR_WHITE);
             break;
-        case 5: // Thit Bo Uc
+        case 5:
             draw_filled_circle(cx - 10, cy, 24, DARK_RED);
             draw_filled_circle(cx + 14, cy + 2, 20, DARK_RED);
             st7789_fill_rect(cx - 16, cy - 8, 28, 4, COLOR_WHITE);
             st7789_fill_rect(cx - 4, cy + 6, 22, 4, COLOR_WHITE);
             break;
-        case 6: // Ca Hoi Tuoi
+        case 6:
             draw_filled_circle(cx, cy, 26, SALMON);
             st7789_fill_rect(cx - 18, cy - 10, 4, 20, COLOR_WHITE);
             st7789_fill_rect(cx - 4,  cy - 12, 4, 24, COLOR_WHITE);
             st7789_fill_rect(cx + 10, cy - 10, 4, 20, COLOR_WHITE);
             draw_filled_circle(cx - 26, cy, 6, COLOR_WHITE);
             break;
-        case 7: // Rau Muong
+        case 7:
             for (int i = -18; i <= 18; i += 9) {
                 st7789_fill_rect(cx + i - 2, cy - 10, 4, 38, LEAF_GREEN);
                 draw_filled_circle(cx + i, cy - 16, 8, COLOR_GREEN);
             }
             st7789_fill_rect(cx - 20, cy + 12, 40, 5, ORANGE);
             break;
-        case 8: // Ca Chua
+        case 8:
             draw_filled_circle(cx, cy + 4, 26, COLOR_RED);
             st7789_fill_rect(cx - 14, cy - 24, 28, 6, LEAF_GREEN);
             st7789_fill_rect(cx - 2,  cy - 30, 4, 10, LEAF_GREEN);
             st7789_fill_rect(cx - 14, cy - 8, 6, 6, COLOR_WHITE);
             break;
-        default: // Khoai Tay
+        default:
             draw_filled_circle(cx - 12, cy + 2, 20, POTATO_COL);
             draw_filled_circle(cx + 12, cy - 2, 20, POTATO_COL);
             st7789_fill_rect(cx - 10, cy - 6, 4, 4, BROWN);
@@ -548,13 +620,12 @@ void st7789_show_product(int index, int total, const char *product_name, uint32_
         "Táo Envy", "Cam Sành", "Nho Đen Mỹ", "Xoài Cát", "Thịt Ba Chỉ",
         "Thịt Bò Úc", "Cá Hồi Tươi", "Rau Muống", "Cà Chua", "Khoai Tây"
     };
-    // Ten san pham tieng Viet co dau can giua
+
     const char *nm = (index >= 0 && index < 10) ? VN_PRODUCT_NAMES[index] : (product_name ? product_name : "San pham");
     int nm_x = (ST7789_WIDTH - measure_utf8(nm)) / 2;
     if (nm_x < 4) nm_x = 4;
     draw_utf8(nm_x, 162, nm, COLOR_BLACK, BG_LIGHT);
 
-    // Thanh gia tien o day
     st7789_fill_rect(0, 198, ST7789_WIDTH, 42, COLOR_DARKBLUE);
     char pr[32];
     snprintf(pr, sizeof(pr), "%lu.%03lu đ/kg",
@@ -565,13 +636,8 @@ void st7789_show_product(int index, int total, const char *product_name, uint32_
 }
 
 void st7789_show_welcome(const char *store_name) {
-#ifdef POS_HAS_PRIVATE_QR_IMAGE
     (void)store_name;
     st7789_draw_rgb565_image(qr_image);
-#else
-    st7789_fill_screen(COLOR_BLACK);
-    st7789_draw_string(12, 20, store_name ? store_name : "POSEIDON POS", COLOR_WHITE, COLOR_BLACK, 2);
-#endif
 }
 
 void st7789_draw_rgb565_image(const uint16_t *img_data) {
@@ -608,7 +674,7 @@ void st7789_show_vietqr(const char *qr_data, const char *product_name, float wei
     st7789_fill_screen(COLOR_WHITE);
 
     QRCode qrcode;
-    static uint8_t qrcode_data[512]; // Du cho QR version 5..10
+    static uint8_t qrcode_data[512];
     bool qr_ok = false;
     for (uint8_t v = 5; v <= 10; v++) {
         if (qrcode_getBufferSize(v) <= sizeof(qrcode_data) &&
@@ -647,13 +713,12 @@ static void draw_thick_segment(int x0, int y0, int x1, int y1, int thickness, ui
 }
 
 void st7789_show_payment_success(uint32_t total_price) {
-    const uint16_t EMERALD = 0x056A;   // Xanh la dam giong mau giao dien
+    const uint16_t EMERALD = 0x056A;
     const uint16_t DARK_GREEN = 0x0303;
     const uint16_t SLATE_GREY = 0x4A8B;
 
     st7789_fill_screen(COLOR_WHITE);
 
-    // Hinh tron xanh o giua phia tren (cx=120, cy=56, r=32)
     int cx = 120, cy = 56, r = 32;
     for (int dy = -r; dy <= r; dy++) {
         int dx = 0;
@@ -661,17 +726,14 @@ void st7789_show_payment_success(uint32_t total_price) {
         st7789_fill_rect(cx - dx, cy + dy, 2 * dx + 1, 1, EMERALD);
     }
 
-    // Dau tich trang ben trong hinh tron
     draw_thick_segment(105, 57, 115, 67, 5, COLOR_WHITE);
     draw_thick_segment(115, 67, 136, 46, 5, COLOR_WHITE);
 
-    // Tieu de xanh la (can giua)
     const char *title = "Thanh toán thành công";
     int t_x = (ST7789_WIDTH - measure_utf8(title)) / 2;
     if (t_x < 4) t_x = 4;
     draw_utf8(t_x, 108, title, EMERALD, COLOR_WHITE);
 
-    // So tien co dau cham ngan cach hang nghin (VD: +25.000 đ)
     char amt[32];
     if (total_price >= 1000) {
         snprintf(amt, sizeof(amt), "+%lu.%03lu đ",
@@ -683,7 +745,6 @@ void st7789_show_payment_success(uint32_t total_price) {
     if (amt_x < 4) amt_x = 4;
     draw_utf8(amt_x, 146, amt, DARK_GREEN, COLOR_WHITE);
 
-    // Loi cam on ben duoi
     const char *thanks = "Cảm ơn quý khách";
     int th_x = (ST7789_WIDTH - measure_utf8(thanks)) / 2;
     if (th_x < 4) th_x = 4;

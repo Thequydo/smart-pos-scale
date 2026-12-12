@@ -31,4 +31,4 @@ bool qrcode_getModule(QRCode *qrcode, uint8_t x, uint8_t y);
 }
 #endif
 
-#endif // QRCODE_H
+#endif

@@ -1,11 +1,6 @@
 #include "qrcode.h"
 #include <string.h>
 
-/**
- * Full ISO/IEC 18004 QR Code Generator (Versions 1-8, Byte mode, ECC_LOW)
- * Khong cap phat dong (Zero malloc), toi uu cho vi dieu khien ESP32-C3.
- */
-
 typedef struct {
     uint32_t bit_offset;
     uint8_t *data;
@@ -29,23 +24,21 @@ static void bb_append(bit_buf_t *bb, uint32_t val, uint8_t bits) {
     }
 }
 
-// Bang thong so cho ECC_LOW (Version 1 -> 8)
 static const uint16_t TOTAL_DATA_CW[]   = { 0, 19, 34, 55, 80, 108, 136, 156, 194 };
 static const uint8_t  ECC_CW_PER_BLK[]  = { 0,  7, 10, 15, 20,  26,  18,  20,  24 };
 static const uint8_t  NUM_BLOCKS[]      = { 0,  1,  1,  1,  1,   1,   2,   2,   2 };
 static const uint8_t  ALIGN_POS[9][3]   = {
     {0, 0, 0},
-    {0, 0, 0},       // V1
-    {6, 18, 0},      // V2
-    {6, 22, 0},      // V3
-    {6, 26, 0},      // V4
-    {6, 30, 0},      // V5
-    {6, 34, 0},      // V6
-    {6, 22, 38},     // V7
-    {6, 24, 42}      // V8
+    {0, 0, 0},
+    {6, 18, 0},
+    {6, 22, 0},
+    {6, 26, 0},
+    {6, 30, 0},
+    {6, 34, 0},
+    {6, 22, 38},
+    {6, 24, 42}
 };
 
-// Nhan trong truong huu han GF(2^8) voi da thuc nguyen thuy 0x11D
 static uint8_t gf_mul(uint8_t x, uint8_t y) {
     uint8_t z = 0;
     for (int i = 7; i >= 0; i--) {
@@ -55,7 +48,6 @@ static uint8_t gf_mul(uint8_t x, uint8_t y) {
     return z;
 }
 
-// Sinh da thuc sinh Reed-Solomon bac n
 static void rs_compute_divisor(int degree, uint8_t *result) {
     memset(result, 0, degree);
     result[degree - 1] = 1;
@@ -71,7 +63,6 @@ static void rs_compute_divisor(int degree, uint8_t *result) {
     }
 }
 
-// Tinh cac byte sua loi Reed-Solomon cho 1 block du lieu
 static void rs_compute_remainder(const uint8_t *data, int data_len,
                                  const uint8_t *divisor, int degree,
                                  uint8_t *result) {
@@ -145,7 +136,7 @@ static void draw_alignment(QRCode *qrcode, uint8_t *is_func, uint8_t cx, uint8_t
 }
 
 static void draw_format_bits(QRCode *qrcode, uint8_t *is_func, uint8_t mask) {
-    // ECC_LOW = 01 (2 bits), Mask = 3 bits
+
     uint32_t data = (0x01 << 3) | (mask & 0x07);
     uint32_t rem = data;
     for (int i = 0; i < 10; i++) {
@@ -153,7 +144,6 @@ static void draw_format_bits(QRCode *qrcode, uint8_t *is_func, uint8_t mask) {
     }
     uint32_t bits = ((data << 10) | rem) ^ 0x5412;
 
-    // Ve quanh Finder tren-trai
     for (int i = 0; i <= 5; i++) {
         set_function_module(qrcode, is_func, 8, i, ((bits >> i) & 1) != 0);
     }
@@ -164,7 +154,6 @@ static void draw_format_bits(QRCode *qrcode, uint8_t *is_func, uint8_t mask) {
         set_function_module(qrcode, is_func, (uint8_t)(14 - i), 8, ((bits >> i) & 1) != 0);
     }
 
-    // Ve quanh Finder duoi-trai & tren-phai
     for (int i = 0; i < 8; i++) {
         set_function_module(qrcode, is_func, (uint8_t)(qrcode->size - 1 - i), 8, ((bits >> i) & 1) != 0);
     }
@@ -191,26 +180,25 @@ static void draw_version_bits(QRCode *qrcode, uint8_t *is_func) {
 }
 
 int8_t qrcode_initText(QRCode *qrcode, uint8_t *modules, uint8_t version, uint8_t ecc, const char *data) {
-    (void)ecc; // Luon dung ECC_LOW de toi da dung luong luu chuoi VietQR
+    (void)ecc;
     if (!qrcode || !modules || !data || version < 1 || version > 8) return -1;
 
     size_t text_len = strlen(data);
     uint16_t data_cw_cap = TOTAL_DATA_CW[version];
-    if (text_len + 3 > data_cw_cap) return -1; // Qua dai cho version nay
+    if (text_len + 3 > data_cw_cap) return -1;
 
     qrcode->version = version;
     qrcode->size = version * 4 + 17;
     qrcode->ecc = ECC_LOW;
-    qrcode->mode = 4; // 8-bit byte
+    qrcode->mode = 4;
     qrcode->modules = modules;
 
     uint16_t buf_bytes = qrcode_getBufferSize(version);
     memset(modules, 0, buf_bytes);
 
-    uint8_t is_func[320]; // Du cho toi da Version 8 (49*49/8 = 301 bytes)
+    uint8_t is_func[320];
     memset(is_func, 0, buf_bytes);
 
-    // 1. Ve cac mau dinh vi (Finder, Timing, Alignment, Format, Version)
     for (uint8_t i = 0; i < qrcode->size; i++) {
         set_function_module(qrcode, is_func, 6, i, (i % 2 == 0));
         set_function_module(qrcode, is_func, i, 6, (i % 2 == 0));
@@ -219,29 +207,27 @@ int8_t qrcode_initText(QRCode *qrcode, uint8_t *modules, uint8_t version, uint8_
     draw_finder(qrcode, is_func, qrcode->size - 7, 0);
     draw_finder(qrcode, is_func, 0, qrcode->size - 7);
 
-    // Alignment patterns
     uint8_t num_align = (version >= 7) ? 3 : (version >= 2 ? 2 : 0);
     for (uint8_t i = 0; i < num_align; i++) {
         for (uint8_t j = 0; j < num_align; j++) {
             if ((i == 0 && j == 0) ||
                 (i == 0 && j == num_align - 1) ||
                 (i == num_align - 1 && j == 0)) {
-                continue; // Bo qua 3 goc da co Finder
+                continue;
             }
             draw_alignment(qrcode, is_func, ALIGN_POS[version][i], ALIGN_POS[version][j]);
         }
     }
 
-    draw_format_bits(qrcode, is_func, 0); // Dung Mask 0
+    draw_format_bits(qrcode, is_func, 0);
     draw_version_bits(qrcode, is_func);
 
-    // 2. Dong goi du lieu 8-bit byte + padding 0xEC / 0x11
     uint8_t data_cw[200];
     bit_buf_t bb;
     bb_init(&bb, data_cw, sizeof(data_cw));
 
-    bb_append(&bb, 0x04, 4);                // Mode: Byte
-    bb_append(&bb, (uint32_t)text_len, 8);  // Count (8 bit cho V1-V9)
+    bb_append(&bb, 0x04, 4);
+    bb_append(&bb, (uint32_t)text_len, 8);
     for (size_t i = 0; i < text_len; i++) {
         bb_append(&bb, (uint8_t)data[i], 8);
     }
@@ -258,10 +244,9 @@ int8_t qrcode_initText(QRCode *qrcode, uint8_t *modules, uint8_t version, uint8_
         pad_toggle ^= 1;
     }
 
-    // 3. Tinh ma sua loi Reed-Solomon & xen ke cac block (Interleaving)
     uint8_t n_blocks = NUM_BLOCKS[version];
     uint8_t ecc_len = ECC_CW_PER_BLK[version];
-    uint8_t blk_data_len = data_cw_cap / n_blocks; // Cac version 1..8 ECC_LOW chia het hoan toan
+    uint8_t blk_data_len = data_cw_cap / n_blocks;
 
     uint8_t rs_div[32];
     rs_compute_divisor(ecc_len, rs_div);
@@ -284,7 +269,6 @@ int8_t qrcode_initText(QRCode *qrcode, uint8_t *modules, uint8_t version, uint8_
         }
     }
 
-    // 4. Dien du lieu zig-zag va ap dung Mask 0: (x + y) % 2 == 0
     uint32_t bit_idx = 0;
     uint32_t total_bits = (uint32_t)fcw_len * 8;
     int8_t dir = -1;

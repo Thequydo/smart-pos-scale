@@ -2,7 +2,7 @@ build/
 managed_components/
 sdkconfig.old
 local_config.h
-qr_image.h
+.vscode/
 __pycache__/
 .env
 .env.*
