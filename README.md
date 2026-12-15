@@ -19,7 +19,7 @@ Khớp theo cấu hình tại `esp_idf_firmware/main/config.h`:
 | :--- | :---: | :--- | :--- |
 | **LCD 1602 I2C** *(hiển thị người bán)* | I2C (`I2C_NUM_0`, `400 kHz`) | `SDA = GPIO 7`, `SCL = GPIO 8` | Nguồn `+5V`, địa chỉ `0x27` / `0x3F` |
 | **TFT 1.54" ST7789** *(240×240, hiển thị khách hàng)* | SPI (`SPI2_HOST`, `4 MHz`) | `SCK = GPIO 2`, `MOSI = GPIO 3`, `CS = GPIO 10`, `DC = GPIO 1`, `RST = GPIO 0` | Nguồn `+3.3V`, `BL = 3.3V` |
-| **HX711 + Loadcell 5 kg** | GPIO 2 dây | `DT = GPIO 5`, `SCK = GPIO 6` | Nguồn `+5V`, `LOADCELL_CALIBRATION_FACTOR = 420.0983f` |
+| **HX711 + Loadcell 5 kg** | GPIO 2 dây | `DT = GPIO 5`, `SCK = GPIO 6` | Nguồn `+5V`, `LOADCELL_CALIBRATION_FACTOR = 395.60f` |
 | **Rotary Encoder KY-040** | GPIO Input (Pull-up) | `CLK = GPIO 4`, `DT = GPIO 18`, `SW = GPIO 19` | Nguồn `+3.3V`, lấy mẫu timer 1 kHz |
 
 ---

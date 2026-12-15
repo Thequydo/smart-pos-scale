@@ -37,7 +37,7 @@
 #define MERCHANT_NAME           "POSEIDON STORE"
 #define STORE_MOTTO             "CAN POS THONG MINH"
 
-#define LOADCELL_CALIBRATION_FACTOR   420.0983f
+#define LOADCELL_CALIBRATION_FACTOR   395.60f
 
 typedef struct {
     const char *name;
